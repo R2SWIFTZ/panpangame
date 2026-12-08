@@ -314,9 +314,18 @@ Blob reads still work with the real token, so the dashboard shows real products.
 | 10-13 | `97aabe9` | admin EP search; "ราคาเปิดผ่อนเล่น" second price (admin form/row, storefront card, detail page, LINE summary) |
 | 10-15 | `93ab459` | home grid two cards per row on phones; card footer stacks on small screens |
 | 12-08 | `6085571` | "เช่ารหัส": rental plans (days × price, several per ID) + checkbox in the admin form, virtual "เช่ารหัส" chip on both chip rows, "ติดเช่า" status, rental shown on card / detail page / LINE summary |
-| 12-09 | — | rental plans get a unit: ชั่วโมง or วัน (`{ amount, unit, price }`, legacy `{ days }` still read) |
+| 12-09 | `9646049` | rental plans get a unit: ชั่วโมง or วัน (`{ amount, unit, price }`, legacy `{ days }` still read). Live on panpangame.com (deployment `panpangame-6j3155zgs`) |
 
 ## Open / ideas not started
+
+- **First real rental save on prod is still pending** (as of 2026-12-09). Every
+  write path was exercised locally with a stubbed `fetch` (the form never hit
+  the live blob) plus reject-only `curl`s against the real routes; the storefront
+  rendering was verified with a temporary fixture (`PP_FIXTURE_FILE` hook in
+  `lib/store.ts`, removed before commit). The next session should confirm the
+  first product the operator ticks "เช่ารหัส" on renders on the card / detail
+  page / LINE summary, and appears under the "เช่ารหัส" chip.
+- The "เช่ารหัส" chip sits last in the saved order until the operator drags it.
 
 - No rate limit on `/api/admin/login` (single shared password). Fine for one
   operator; add a limiter if the password ever leaks or if more admins appear.
