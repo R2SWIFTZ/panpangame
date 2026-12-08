@@ -4,6 +4,7 @@ const styles: Record<ProductStatus, string> = {
   available: "bg-mint/15 text-mint border-mint/30",
   reserved: "bg-amber/15 text-amber border-amber/30",
   installment: "bg-sky/15 text-sky border-sky/30",
+  rented: "bg-violet/15 text-violet border-violet/30",
   sold: "bg-rose/10 text-rose border-rose/25",
 };
 

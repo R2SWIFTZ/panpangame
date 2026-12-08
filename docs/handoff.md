@@ -1,6 +1,6 @@
 # panpangame — project handoff
 
-Updated 2026-10-15. Written for the next Claude session (or a human) picking this
+Updated 2026-12-08. Written for the next Claude session (or a human) picking this
 project up cold. Read this top to bottom before touching code.
 
 ## What it is
@@ -82,13 +82,15 @@ app/
   api/admin/upload                @vercel/blob client-upload token handler
 components/
   SiteHeader / SiteFooter / HomeHero / ProductGridHome / HowTo / ContactSection
-  CategoryChips  the "ทั้งหมด + categories" filter row — ONE component shared by
-                 ProductGridHome (storefront) and AdminDashboard, so they never drift
+  CategoryChips  the "ทั้งหมด + chips" filter row — ONE component shared by
+                 ProductGridHome (storefront) and AdminDashboard, so they never drift.
+                 Chips = categories + the virtual "เช่ารหัส" chip (`ChipId`)
   Gallery (single/grid modes) · DetailActions (copy summary → LINE) · StatusBadge
   admin/AdminLogin · AdminDashboard · ProductRow · ProductForm · CategoryOrderPanel
 lib/
   config.ts   siteConfig: name "panpangame", url, taglineParts, LINE url/id, openHours
-  types.ts    Product, ProductStatus, ProductCategory + LABEL/ORDER tables
+  types.ts    Product, ProductStatus, ProductCategory, RentalPlan, ChipId +
+              LABEL/ORDER tables, matchesChip / isForRent / cheapestRentalPlan
   store.ts    blob read/write for products + category order
   validate.ts parseProductInput (limits below) + touchProduct (timestamps)
   auth.ts     HMAC session cookie
@@ -106,19 +108,35 @@ There is **no database**. Everything is JSON in Vercel Blob:
 | Blob path              | Shape                                  | Written by |
 |------------------------|----------------------------------------|------------|
 | `data/products.json`   | `Product[]` — **array order = display order** on the site | POST/PUT/DELETE/PATCH products |
-| `data/settings.json`   | `{ categoryOrder: ProductCategory[] }` | PATCH categories |
+| `data/settings.json`   | `{ categoryOrder: ChipId[] }` — chip order incl. `rental` | PATCH categories |
 | `ids/<EP>/<filename>`  | product images (jpeg/png/webp/gif)     | admin form via client upload |
 
 `Product`: `ep` (e.g. "EP6431", upper-cased, whitespace stripped, unique key),
 `price` (0 = "สอบถามราคา"), `installmentPrice` ("ราคาเปิดผ่อนเล่น", 0 = not
 offered → hidden everywhere; added 2026-10-13, `readProducts` defaults missing
 values to 0 so old rows never surface `undefined`), `details: string[]`,
-`images: string[]`, `status` (`available | reserved | installment | sold`),
-`category`, `createdAt/updatedAt`. Validation limits: 30 details × 200 chars,
-30 images, price and installmentPrice 0–10,000,000 (installmentPrice may be
-omitted → 0). The label lives once in `INSTALLMENT_LABEL` (`lib/types.ts`);
+`images: string[]`, `status` (`available | reserved | installment | rented |
+sold` — `rented` "ติดเช่า" added 2026-12-08, violet badge), `category`,
+`rentalPlans: { days, price }[]` ("เช่ารหัส", added 2026-12-08 — see below),
+`createdAt/updatedAt`. Validation limits: 30 details × 200 chars, 30 images,
+price and installmentPrice 0–10,000,000 (installmentPrice may be omitted → 0),
+≤ 10 rental plans, days integer 1–365, plan price 0–10,000,000 (0 =
+"สอบถามราคา"). The label lives once in `INSTALLMENT_LABEL` (`lib/types.ts`);
 customer-side it shows under the main price on the grid card, the detail page,
 and in the copied LINE summary — only when > 0.
+
+**เช่ารหัส (rental).** A product is "for rent" iff `rentalPlans` is non-empty
+(`isForRent`); there is no separate boolean, so the data can never say "for
+rent" without a plan. `readProducts` defaults a missing `rentalPlans` to `[]`.
+Each plan is "N days for P baht" and the operator can list several (1 / 3 / 7
+days…). Customer-side: the grid card shows the cheapest priced plan
+(`cheapestRentalPlan`, fewest days on a tie, "+N แบบ" when there are more), the
+detail page lists every plan in the admin's order in a violet "🔑 เช่ารหัส"
+box above the details, and the copied LINE summary gets one `เช่ารหัส: 3 วัน
+150 บาท` line per plan. A for-rent product keeps its own category AND appears
+under the "เช่ารหัส" chip — that chip is a flag filter, not a category
+(`matchesChip` in `lib/types.ts` is the one place that rule lives; both the
+storefront grid and the admin list filter through it).
 
 Reads bypass the blob edge cache (`?v=Date.now()` + `cache: "no-store"`), both
 pages are `force-dynamic`, so an admin change shows on the public site on the
@@ -136,6 +154,14 @@ validator, admin select, and the saved order all derive from those
 `settings.json` never breaks). A new category lands LAST in the chip row until the
 operator drags it into place in the admin panel — tell them that when adding one.
 
+**Chips vs categories** (2026-12-08): the saved order, `CategoryChips`, the
+category-order panel and the PATCH route all work on `ChipId = ProductCategory |
+"rental"` (`CHIP_ORDER`, `CHIP_LABEL`). `RENTAL_CHIP` ("rental", label
+`RENTAL_LABEL` "เช่ารหัส") is a *virtual* chip: it is not a value `category` can
+take (the validator and the form's category select still use `CATEGORY_ORDER`),
+it matches products whose `rentalPlans` is non-empty. It landed last in the
+saved order like any new id — the operator drags it where they want it.
+
 ## Admin (`/admin`)
 
 - Login = single shared password (`ADMIN_PASSWORD`). Success sets `pp_admin`
@@ -150,7 +176,11 @@ operator drags it into place in the admin panel — tell them that when adding o
   matched subset within its existing slots (same `reorderShown` path as a
   category filter).
 - Dashboard: add/edit/delete products (modal form with client-side image upload
-  straight to Blob, incl. the "ราคาเปิดผ่อนเล่น" field), inline status select, **drag-to-reorder products** from the
+  straight to Blob, incl. the "ราคาเปิดผ่อนเล่น" field and the **"🔑 เช่ารหัส"
+  checkbox** — ticking it reveals rows of จำนวนวัน / ราคาเช่า, "＋ เพิ่มแบบเช่า"
+  adds a row (max 10), ✕ removes one (the last row clears instead); blank rows
+  are dropped on save, ticked with no usable row is a client-side error,
+  unticked saves `rentalPlans: []`), inline status select, **drag-to-reorder products** from the
   ≡ grip (framer `Reorder`, grip-only drag listener, `touch-none` so iOS doesn't
   steal the gesture; release → one `PATCH /api/admin/products {order}`), and the
   **category-order panel** (same grip pattern; `PATCH /api/admin/categories`).
@@ -165,7 +195,10 @@ operator drags it into place in the admin panel — tell them that when adding o
   dropping a product. framer's `Reorder.Group` prunes its layout map against
   `values` on every render, so switching the filter needs no remount. "＋
   เพิ่มรหัสใหม่" while filtered preselects that category in the form
-  (`defaultCategory`). The
+  (`defaultCategory`). The "เช่ารหัส" chip filters the same way (for-rent
+  products only, drag reorders within that subset) and "＋ เพิ่มรหัสใหม่" under
+  it pre-ticks the checkbox (`defaultForRent`) instead of preselecting a
+  category. The
   chip order state lives in AdminDashboard and `CategoryOrderPanel` is controlled
   (`order`/`onOrderChange`), so the chips follow a panel drag immediately.
 - Both PATCH routes accept only an exact permutation of the current set (no
@@ -272,6 +305,7 @@ Blob reads still work with the real token, so the dashboard shows real products.
 | 09-18 | `dbf5a27` | link-preview image + favicon/icon/apple-icon → Panda Zone artwork |
 | 10-13 | `97aabe9` | admin EP search; "ราคาเปิดผ่อนเล่น" second price (admin form/row, storefront card, detail page, LINE summary) |
 | 10-15 | `93ab459` | home grid two cards per row on phones; card footer stacks on small screens |
+| 12-08 | — | "เช่ารหัส": rental plans (days × price, several per ID) + checkbox in the admin form, virtual "เช่ารหัส" chip on both chip rows, "ติดเช่า" status, rental shown on card / detail page / LINE summary |
 
 ## Open / ideas not started
 

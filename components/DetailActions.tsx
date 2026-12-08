@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { siteConfig } from "@/lib/config";
-import { formatInstallmentPrice, formatPrice, INSTALLMENT_LABEL, STATUS_LABEL, type Product } from "@/lib/types";
+import { formatInstallmentPrice, formatPrice, formatRentalPlan, INSTALLMENT_LABEL, RENTAL_LABEL, STATUS_LABEL, type Product } from "@/lib/types";
 
 export default function DetailActions({ product }: { product: Product }) {
   const [showModal, setShowModal] = useState(false);
@@ -14,6 +14,7 @@ export default function DetailActions({ product }: { product: Product }) {
     `สนใจรหัส ${product.ep} ครับ/ค่ะ`,
     `ราคา: ${formatPrice(product.price)}`,
     ...(product.installmentPrice > 0 ? [`${INSTALLMENT_LABEL}: ${formatInstallmentPrice(product.installmentPrice)}`] : []),
+    ...product.rentalPlans.map((plan) => `${RENTAL_LABEL}: ${formatRentalPlan(plan)}`),
     `สถานะ: ${STATUS_LABEL[product.status]}`,
     ...product.details.map((d) => `- ${d}`),
   ].join("\n");

@@ -3,16 +3,36 @@
 import { useState } from "react";
 import Image from "next/image";
 import { upload } from "@vercel/blob/client";
-import { CATEGORY_LABEL, CATEGORY_ORDER, INSTALLMENT_LABEL, STATUS_LABEL, STATUS_ORDER, type Product, type ProductCategory, type ProductStatus } from "@/lib/types";
+import {
+  CATEGORY_LABEL,
+  CATEGORY_ORDER,
+  INSTALLMENT_LABEL,
+  isForRent,
+  RENTAL_LABEL,
+  STATUS_LABEL,
+  STATUS_ORDER,
+  type Product,
+  type ProductCategory,
+  type ProductStatus,
+  type RentalPlan,
+} from "@/lib/types";
+
+const MAX_RENTAL_PLANS = 10;
+
+// Rental plan rows are edited as strings so a half-typed number never snaps.
+type PlanDraft = { days: string; price: string };
+const EMPTY_PLAN: PlanDraft = { days: "", price: "" };
+const toDrafts = (plans: RentalPlan[]): PlanDraft[] => plans.map((r) => ({ days: String(r.days), price: String(r.price) }));
 
 type Props = {
   product: Product | null; // null = สร้างใหม่
   defaultCategory?: ProductCategory; // สร้างใหม่จากหน้าที่กรองหมวดไว้ — เลือกหมวดนั้นให้ก่อน
+  defaultForRent?: boolean; // สร้างใหม่จากชิป "เช่ารหัส" — ติ๊กเช่ารหัสให้ก่อน
   onClose: () => void;
   onSaved: (saved: Product, previousEp?: string) => void;
 };
 
-export default function ProductForm({ product, defaultCategory, onClose, onSaved }: Props) {
+export default function ProductForm({ product, defaultCategory, defaultForRent, onClose, onSaved }: Props) {
   const [ep, setEp] = useState(product?.ep ?? "EP");
   const [price, setPrice] = useState(product ? String(product.price) : "0");
   const [installmentPrice, setInstallmentPrice] = useState(product ? String(product.installmentPrice) : "0");
@@ -20,6 +40,10 @@ export default function ProductForm({ product, defaultCategory, onClose, onSaved
   const [status, setStatus] = useState<ProductStatus>(product?.status ?? "available");
   const [category, setCategory] = useState<ProductCategory>(product?.category ?? defaultCategory ?? "recommended");
   const [images, setImages] = useState<string[]>(product?.images ?? []);
+  // "เช่ารหัส": the checkbox only reveals the plan rows; what is saved is the
+  // plan list (ticked + no usable row = error, unticked = empty list).
+  const [forRent, setForRent] = useState(product ? isForRent(product) : Boolean(defaultForRent));
+  const [plans, setPlans] = useState<PlanDraft[]>(() => (product && isForRent(product) ? toDrafts(product.rentalPlans) : [EMPTY_PLAN]));
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -45,14 +69,32 @@ export default function ProductForm({ product, defaultCategory, onClose, onSaved
   const moveToFront = (url: string) => setImages((prev) => [url, ...prev.filter((u) => u !== url)]);
   const removeImage = (url: string) => setImages((prev) => prev.filter((u) => u !== url));
 
+  const updatePlan = (i: number, patch: Partial<PlanDraft>) =>
+    setPlans((prev) => prev.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+  const addPlan = () => setPlans((prev) => (prev.length < MAX_RENTAL_PLANS ? [...prev, EMPTY_PLAN] : prev));
+  // Always keep one row so the section never collapses to nothing while ticked.
+  const removePlan = (i: number) => setPlans((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : [EMPTY_PLAN]));
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
+    // Blank rows are dropped; a row with anything typed is sent as-is so the
+    // server can say exactly what is wrong with it.
+    const rentalPlans = forRent
+      ? plans
+          .filter((row) => row.days.trim() !== "" || row.price.trim() !== "")
+          .map((row) => ({ days: Number(row.days), price: Number(row.price) || 0 }))
+      : [];
+    if (forRent && rentalPlans.length === 0) {
+      setError(`ติ๊ก${RENTAL_LABEL}แล้ว ต้องใส่แบบเช่าอย่างน้อย 1 แบบ (จำนวนวันและราคา)`);
+      return;
+    }
+    setSaving(true);
     const payload = {
       ep,
       price: Number(price) || 0,
       installmentPrice: Number(installmentPrice) || 0,
+      rentalPlans,
       details: details.split("\n").map((d) => d.trim()).filter(Boolean),
       images,
       status,
@@ -125,6 +167,73 @@ export default function ProductForm({ product, defaultCategory, onClose, onSaved
             className="mt-1 w-full rounded-xl border border-line bg-surface px-4 py-2.5 outline-none focus:border-pink"
           />
         </label>
+
+        <div className="mt-4 rounded-2xl border border-line bg-surface/60 p-4">
+          <label className="flex cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              checked={forRent}
+              onChange={(e) => setForRent(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-pink"
+            />
+            <span className="text-sm font-semibold">🔑 {RENTAL_LABEL}</span>
+          </label>
+          <p className="mt-1 text-xs text-muted">
+            <span className="whitespace-nowrap">ติ๊กแล้วรหัสนี้โผล่ในหมวด &ldquo;{RENTAL_LABEL}&rdquo; ด้วย</span>{" "}
+            <span className="whitespace-nowrap">(หมวดเดิมยังอยู่)</span>
+          </p>
+          {forRent && (
+            <div className="mt-3 space-y-2">
+              <div className="grid grid-cols-[1fr_1fr_2.75rem] gap-2 text-xs font-semibold text-muted">
+                <span>จำนวนวัน</span>
+                <span>ราคาเช่า (บาท) — 0 = สอบถามราคา</span>
+                <span aria-hidden />
+              </div>
+              {plans.map((row, i) => (
+                <div key={i} className="grid grid-cols-[1fr_1fr_2.75rem] gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    step={1}
+                    inputMode="numeric"
+                    value={row.days}
+                    onChange={(e) => updatePlan(i, { days: e.target.value })}
+                    placeholder="เช่น 3"
+                    aria-label={`จำนวนวัน แบบเช่าที่ ${i + 1}`}
+                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 outline-none focus:border-pink"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={row.price}
+                    onChange={(e) => updatePlan(i, { price: e.target.value })}
+                    placeholder="เช่น 150"
+                    aria-label={`ราคาเช่า แบบเช่าที่ ${i + 1}`}
+                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 outline-none focus:border-pink"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePlan(i)}
+                    aria-label={`ลบแบบเช่าที่ ${i + 1}`}
+                    className="h-11 rounded-xl border border-line bg-surface font-bold text-rose transition hover:border-rose/50"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={addPlan}
+                disabled={plans.length >= MAX_RENTAL_PLANS}
+                className="w-full rounded-xl border border-dashed border-pink/40 py-2 text-sm font-semibold text-pink transition hover:bg-pink/10 disabled:opacity-40"
+              >
+                ＋ เพิ่มแบบเช่า (เช่น 1 วัน / 3 วัน / 7 วัน)
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block">

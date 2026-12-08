@@ -1,6 +1,6 @@
 import "server-only";
 import { head, put } from "@vercel/blob";
-import { CATEGORY_ORDER, type Product, type ProductCategory } from "./types";
+import { CHIP_ORDER, type ChipId, type Product } from "./types";
 
 const DATA_PATH = "data/products.json";
 const SETTINGS_PATH = "data/settings.json";
@@ -16,44 +16,49 @@ export async function readProducts(): Promise<Product[]> {
     if (!Array.isArray(data)) return [];
     // Products saved before a field existed get its default here, so the rest
     // of the app never sees undefined.
-    return data.map((p) => ({ ...p, category: p.category ?? "recommended", installmentPrice: p.installmentPrice ?? 0 }));
+    return data.map((p) => ({
+      ...p,
+      category: p.category ?? "recommended",
+      installmentPrice: p.installmentPrice ?? 0,
+      rentalPlans: Array.isArray(p.rentalPlans) ? p.rentalPlans : [],
+    }));
   } catch {
     // ยังไม่มีไฟล์ข้อมูล (ร้านใหม่) — เริ่มจากรายการว่าง
     return [];
   }
 }
 
-// ลำดับหมวดที่ admin จัดไว้ — ใช้เรียงชิปกรองบนหน้าเว็บ. ทำให้ทนต่อการเพิ่ม/ลบ
-// หมวดในโค้ด: หมวดที่ไม่รู้จักถูกทิ้ง หมวดที่ยังไม่มีในลำดับต่อท้ายตาม CATEGORY_ORDER
-export function normalizeCategoryOrder(raw: unknown): ProductCategory[] {
-  const known = new Set<string>(CATEGORY_ORDER);
-  const seen = new Set<ProductCategory>();
-  const out: ProductCategory[] = [];
+// ลำดับชิปที่ admin จัดไว้ (หมวด + "เช่ารหัส") — ใช้เรียงชิปกรองบนหน้าเว็บ. ทำให้ทน
+// ต่อการเพิ่ม/ลบชิปในโค้ด: ชิปที่ไม่รู้จักถูกทิ้ง ชิปที่ยังไม่มีในลำดับต่อท้ายตาม CHIP_ORDER
+export function normalizeCategoryOrder(raw: unknown): ChipId[] {
+  const known = new Set<string>(CHIP_ORDER);
+  const seen = new Set<ChipId>();
+  const out: ChipId[] = [];
   if (Array.isArray(raw)) {
     for (const x of raw) {
-      if (typeof x === "string" && known.has(x) && !seen.has(x as ProductCategory)) {
-        seen.add(x as ProductCategory);
-        out.push(x as ProductCategory);
+      if (typeof x === "string" && known.has(x) && !seen.has(x as ChipId)) {
+        seen.add(x as ChipId);
+        out.push(x as ChipId);
       }
     }
   }
-  for (const c of CATEGORY_ORDER) if (!seen.has(c)) out.push(c);
+  for (const c of CHIP_ORDER) if (!seen.has(c)) out.push(c);
   return out;
 }
 
-export async function readCategoryOrder(): Promise<ProductCategory[]> {
+export async function readCategoryOrder(): Promise<ChipId[]> {
   try {
     const meta = await head(SETTINGS_PATH);
     const res = await fetch(`${meta.url}?v=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) return [...CATEGORY_ORDER];
+    if (!res.ok) return [...CHIP_ORDER];
     const data = (await res.json()) as { categoryOrder?: unknown };
     return normalizeCategoryOrder(data?.categoryOrder);
   } catch {
-    return [...CATEGORY_ORDER];
+    return [...CHIP_ORDER];
   }
 }
 
-export async function writeCategoryOrder(order: ProductCategory[]): Promise<void> {
+export async function writeCategoryOrder(order: ChipId[]): Promise<void> {
   await put(SETTINGS_PATH, JSON.stringify({ categoryOrder: order }), {
     access: "public",
     contentType: "application/json",

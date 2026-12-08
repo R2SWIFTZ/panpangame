@@ -2,7 +2,19 @@
 
 import Image from "next/image";
 import { Reorder, useDragControls } from "framer-motion";
-import { CATEGORY_LABEL, formatInstallmentPrice, formatPrice, INSTALLMENT_LABEL, STATUS_LABEL, STATUS_ORDER, type Product, type ProductStatus } from "@/lib/types";
+import {
+  CATEGORY_LABEL,
+  formatInstallmentPrice,
+  formatPrice,
+  formatRentalPlan,
+  INSTALLMENT_LABEL,
+  isForRent,
+  RENTAL_LABEL,
+  STATUS_LABEL,
+  STATUS_ORDER,
+  type Product,
+  type ProductStatus,
+} from "@/lib/types";
 import StatusBadge from "@/components/StatusBadge";
 
 type Props = {
@@ -61,6 +73,17 @@ export default function ProductRow({ product: p, busy, onStatus, onEdit, onRemov
               <p className="text-sm text-sky">
                 <span className="whitespace-nowrap">{INSTALLMENT_LABEL}</span>{" "}
                 <span className="whitespace-nowrap font-semibold">{formatInstallmentPrice(p.installmentPrice)}</span>
+              </p>
+            )}
+            {isForRent(p) && (
+              <p className="text-sm text-violet">
+                <span className="whitespace-nowrap">🔑 {RENTAL_LABEL}</span>
+                {p.rentalPlans.map((plan, i) => (
+                  <span key={i}>
+                    <span className="text-muted">{i === 0 ? " " : " · "}</span>
+                    <span className="whitespace-nowrap font-semibold">{formatRentalPlan(plan)}</span>
+                  </span>
+                ))}
               </p>
             )}
             <p className="text-xs text-muted">

@@ -6,7 +6,7 @@ import Gallery from "@/components/Gallery";
 import DetailActions from "@/components/DetailActions";
 import StatusBadge from "@/components/StatusBadge";
 import { readProducts } from "@/lib/store";
-import { formatInstallmentPrice, formatPrice, INSTALLMENT_LABEL } from "@/lib/types";
+import { formatInstallmentPrice, formatPrice, INSTALLMENT_LABEL, isForRent, RENTAL_LABEL } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,24 @@ export default async function ProductDetailPage({ params }: PageProps<"/id/[ep]"
             )}
           </div>
         </div>
+
+        {isForRent(product) && (
+          <section aria-label={RENTAL_LABEL} className="mt-5 rounded-2xl border border-violet/30 bg-violet/5 p-5">
+            <h2 className="font-bold">🔑 {RENTAL_LABEL}</h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {product.rentalPlans.map((plan, i) => (
+                <li key={i} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2.5 text-sm">
+                  <span className="whitespace-nowrap font-semibold">{plan.days} วัน</span>
+                  <span className="whitespace-nowrap font-bold text-violet">{formatPrice(plan.price)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted">
+              <span className="whitespace-nowrap">สนใจเช่า</span> <span className="whitespace-nowrap">ทัก LINE</span>{" "}
+              <span className="whitespace-nowrap">บอกรหัสและจำนวนวันได้เลย</span>
+            </p>
+          </section>
+        )}
 
         <section aria-label="รายละเอียดสินค้า" className="mt-5 rounded-2xl border border-line bg-card p-5">
           <div className="flex items-center justify-between gap-3">

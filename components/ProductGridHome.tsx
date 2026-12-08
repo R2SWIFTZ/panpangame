@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { formatInstallmentPrice, formatPrice, INSTALLMENT_LABEL, type Product, type ProductCategory } from "@/lib/types";
+import {
+  cheapestRentalPlan,
+  formatInstallmentPrice,
+  formatPrice,
+  INSTALLMENT_LABEL,
+  matchesChip,
+  type ChipId,
+  type Product,
+} from "@/lib/types";
 import CategoryChips, { type CategoryFilter } from "./CategoryChips";
 import StatusBadge from "./StatusBadge";
 
@@ -13,10 +21,10 @@ export default function ProductGridHome({
   categoryOrder,
 }: {
   products: Product[];
-  categoryOrder: ProductCategory[];
+  categoryOrder: ChipId[];
 }) {
   const [filter, setFilter] = useState<CategoryFilter>("all");
-  const shown = filter === "all" ? products : products.filter((p) => p.category === filter);
+  const shown = products.filter((p) => matchesChip(p, filter));
 
   return (
     <section id="products" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
@@ -37,6 +45,7 @@ export default function ProductGridHome({
           <AnimatePresence mode="popLayout">
             {shown.map((p) => {
               const sold = p.status === "sold";
+              const rental = cheapestRentalPlan(p.rentalPlans);
               return (
                 <motion.div
                   key={p.ep}
@@ -82,6 +91,15 @@ export default function ProductGridHome({
                           <p className="text-xs font-semibold text-sky">
                             <span className="whitespace-nowrap">{INSTALLMENT_LABEL}</span>{" "}
                             <span className="whitespace-nowrap">{formatInstallmentPrice(p.installmentPrice)}</span>
+                          </p>
+                        )}
+                        {rental && (
+                          <p className="text-xs font-semibold text-violet">
+                            <span className="whitespace-nowrap">🔑 เช่า {rental.days} วัน</span>{" "}
+                            <span className="whitespace-nowrap">{formatPrice(rental.price)}</span>
+                            {p.rentalPlans.length > 1 && (
+                              <span className="whitespace-nowrap text-muted"> · +{p.rentalPlans.length - 1} แบบ</span>
+                            )}
                           </p>
                         )}
                       </div>

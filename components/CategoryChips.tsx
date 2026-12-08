@@ -1,22 +1,24 @@
 "use client";
 
-import { CATEGORY_LABEL, type ProductCategory } from "@/lib/types";
+import { CHIP_LABEL, type ChipId } from "@/lib/types";
 
-export type CategoryFilter = ProductCategory | "all";
+export type CategoryFilter = ChipId | "all";
 
-// The category filter chips. One component so the storefront grid and the admin
-// dashboard stay identical: "ทั้งหมด" always comes first, then the categories in
-// the order the admin picked in the category-order panel. Each label is a short
-// phrase, so nowrap inside the wrapping row is safe (see handoff: Thai breaks).
-// Plain toggle buttons (aria-pressed), not tabs — there is no tabpanel and no
-// arrow-key roving, so tab semantics would promise keyboard behaviour we lack.
+// The filter chips. One component so the storefront grid and the admin
+// dashboard stay identical: "ทั้งหมด" always comes first, then the chips in the
+// order the admin picked in the category-order panel. The chips are the
+// categories plus the virtual "เช่ารหัส" chip (see `matchesChip` in lib/types).
+// Each label is a short phrase, so nowrap inside the wrapping row is safe (see
+// handoff: Thai breaks). Plain toggle buttons (aria-pressed), not tabs — there
+// is no tabpanel and no arrow-key roving, so tab semantics would promise
+// keyboard behaviour we lack.
 export default function CategoryChips({
   order,
   value,
   onChange,
   label = "กรองตามหมวด",
 }: {
-  order: ProductCategory[];
+  order: ChipId[];
   value: CategoryFilter;
   onChange: (next: CategoryFilter) => void;
   label?: string;
@@ -35,7 +37,7 @@ export default function CategoryChips({
               : "border-line bg-surface text-muted hover:border-pink/40 hover:text-ink"
           }`}
         >
-          {c === "all" ? "ทั้งหมด" : CATEGORY_LABEL[c]}
+          {c === "all" ? "ทั้งหมด" : CHIP_LABEL[c]}
         </button>
       ))}
     </div>

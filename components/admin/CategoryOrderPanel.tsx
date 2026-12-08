@@ -2,18 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
-import { CATEGORY_LABEL, type ProductCategory } from "@/lib/types";
+import { CHIP_LABEL, type ChipId } from "@/lib/types";
 
-// Drag-to-reorder for the public filter chips. Same grip pattern as the
-// product rows: one vertical list, drag from the ≡ only, persist on release.
-// "ทั้งหมด" is not a category — it is always rendered first on the site.
+// Drag-to-reorder for the public filter chips (the categories plus the
+// virtual "เช่ารหัส" chip). Same grip pattern as the product rows: one vertical
+// list, drag from the ≡ only, persist on release. "ทั้งหมด" is not a chip in
+// this list — it is always rendered first on the site.
 // The order is owned by AdminDashboard so its own filter chips follow a drag.
 export default function CategoryOrderPanel({
   order,
   onOrderChange,
 }: {
-  order: ProductCategory[];
-  onOrderChange: (next: ProductCategory[]) => void;
+  order: ChipId[];
+  onOrderChange: (next: ChipId[]) => void;
 }) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -63,7 +64,7 @@ export default function CategoryOrderPanel({
   );
 }
 
-function CategoryRow({ category, index, onDropped }: { category: ProductCategory; index: number; onDropped: () => void }) {
+function CategoryRow({ category, index, onDropped }: { category: ChipId; index: number; onDropped: () => void }) {
   const controls = useDragControls();
   return (
     <Reorder.Item
@@ -76,7 +77,7 @@ function CategoryRow({ category, index, onDropped }: { category: ProductCategory
     >
       <button
         type="button"
-        aria-label={`ลากเพื่อย้ายลำดับหมวด ${CATEGORY_LABEL[category]}`}
+        aria-label={`ลากเพื่อย้ายลำดับหมวด ${CHIP_LABEL[category]}`}
         onPointerDown={(e) => controls.start(e)}
         className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted transition hover:bg-card hover:text-ink active:cursor-grabbing"
       >
@@ -85,7 +86,7 @@ function CategoryRow({ category, index, onDropped }: { category: ProductCategory
         </svg>
       </button>
       <span className="w-5 shrink-0 text-center text-xs font-bold tabular-nums text-pink">{index + 1}</span>
-      <span className="rounded-full border border-line bg-card px-3 py-1 text-sm font-semibold">{CATEGORY_LABEL[category]}</span>
+      <span className="rounded-full border border-line bg-card px-3 py-1 text-sm font-semibold">{CHIP_LABEL[category]}</span>
     </Reorder.Item>
   );
 }

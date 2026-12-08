@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Reorder } from "framer-motion";
-import { CATEGORY_LABEL, type Product, type ProductCategory, type ProductStatus } from "@/lib/types";
+import { CHIP_LABEL, matchesChip, RENTAL_CHIP, type ChipId, type Product, type ProductStatus } from "@/lib/types";
 import CategoryChips, { type CategoryFilter } from "@/components/CategoryChips";
 import ProductForm from "./ProductForm";
 import ProductRow from "./ProductRow";
@@ -15,14 +15,15 @@ export default function AdminDashboard({
   initialCategoryOrder,
 }: {
   initialProducts: Product[];
-  initialCategoryOrder: ProductCategory[];
+  initialCategoryOrder: ChipId[];
 }) {
   const router = useRouter();
   const [products, setProducts] = useState(initialProducts);
   // Chip order is shared with the storefront. It lives here (not in the
   // order panel) so the filter chips above the list follow a drag right away.
   const [categoryOrder, setCategoryOrder] = useState(initialCategoryOrder);
-  // Same chips as the public grid: "ทั้งหมด" or one category at a time.
+  // Same chips as the public grid: "ทั้งหมด", one category, or "เช่ารหัส" (a
+  // flag, not a category — see matchesChip).
   const [filter, setFilter] = useState<CategoryFilter>("all");
   // EP search. Same normalisation the validator applies to EPs (upper-case,
   // no whitespace), so "ep 64" finds EP6431. Filters live while typing; the
@@ -39,7 +40,7 @@ export default function AdminDashboard({
   const [busyEp, setBusyEp] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const shown = products.filter((p) => (filter === "all" || p.category === filter) && (epQuery === "" || p.ep.includes(epQuery)));
+  const shown = products.filter((p) => matchesChip(p, filter) && (epQuery === "" || p.ep.includes(epQuery)));
 
   // Dragging inside a category: the dragged subset refills the slots that
   // category already holds in the full list, so every other category keeps
@@ -173,7 +174,7 @@ export default function AdminDashboard({
         {filter !== "all" && (
           <span className="font-semibold text-pink-soft">
             {" "}
-            ในหมวด <span className="whitespace-nowrap">{CATEGORY_LABEL[filter]}</span>
+            ในหมวด <span className="whitespace-nowrap">{CHIP_LABEL[filter]}</span>
           </span>
         )}
       </button>
@@ -186,7 +187,7 @@ export default function AdminDashboard({
             "ลากที่ขีดสามขีดเพื่อสลับลำดับ — ลำดับนี้คือลำดับที่แสดงบนหน้าเว็บ"
           ) : (
             <>
-              หมวด <span className="whitespace-nowrap">{CATEGORY_LABEL[filter]}</span> มี {shown.length} รายการ —
+              หมวด <span className="whitespace-nowrap">{CHIP_LABEL[filter]}</span> มี {shown.length} รายการ —
               ลากที่ขีดสามขีดเพื่อสลับลำดับภายในหมวดนี้ ตรงกับหน้าเว็บตอนลูกค้ากดหมวดเดียวกัน
             </>
           )}
@@ -211,6 +212,8 @@ export default function AdminDashboard({
             ? `ไม่พบรหัสที่มี “${epQuery}”`
             : filter === "all"
             ? "ยังไม่มีรหัส กด “เพิ่มรหัสใหม่” ได้เลย"
+            : filter === RENTAL_CHIP
+            ? "ยังไม่มีรหัสให้เช่า — กด “เพิ่มรหัสใหม่” แล้วฟอร์มจะติ๊กเช่ารหัสให้เลย หรือกด “แก้ไข” รหัสเดิมแล้วติ๊กเช่ารหัส"
             : "ยังไม่มีรหัสในหมวดนี้ — กด “เพิ่มรหัสใหม่” แล้วฟอร์มจะเลือกหมวดนี้ให้เลย"}
         </p>
       )}
@@ -220,7 +223,8 @@ export default function AdminDashboard({
       {editing && (
         <ProductForm
           product={editing === "new" ? null : editing}
-          defaultCategory={filter === "all" ? undefined : filter}
+          defaultCategory={filter === "all" || filter === RENTAL_CHIP ? undefined : filter}
+          defaultForRent={filter === RENTAL_CHIP}
           onClose={() => setEditing(null)}
           onSaved={onSaved}
         />
