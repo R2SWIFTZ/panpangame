@@ -1,11 +1,29 @@
 import "server-only";
 import { head, put } from "@vercel/blob";
-import { CHIP_ORDER, type ChipId, type Product } from "./types";
+import { CHIP_ORDER, type ChipId, type Product, type RentalPlan } from "./types";
 
 const DATA_PATH = "data/products.json";
 const SETTINGS_PATH = "data/settings.json";
 // Blob edge cache ขั้นต่ำ 60 วิ — อ่านผ่าน query cache-bust เพื่อให้ข้อมูลสดเสมอ
 const CACHE_MAX_AGE = 60;
+
+// Plans saved by the first rental release were { days, price }; read them as
+// unit "day". Anything unreadable is dropped rather than crashing the page.
+function normalizeRentalPlans(raw: unknown): RentalPlan[] {
+  if (!Array.isArray(raw)) return [];
+  const out: RentalPlan[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const r = item as Record<string, unknown>;
+    const legacyDays = r.unit === undefined && r.days !== undefined;
+    const unit = legacyDays ? "day" : r.unit === "hour" || r.unit === "day" ? r.unit : undefined;
+    const amount = Number(legacyDays ? r.days : r.amount);
+    const price = Number(r.price);
+    if (!unit || !Number.isFinite(amount) || !Number.isFinite(price)) continue;
+    out.push({ amount, unit, price });
+  }
+  return out;
+}
 
 export async function readProducts(): Promise<Product[]> {
   try {
@@ -20,7 +38,7 @@ export async function readProducts(): Promise<Product[]> {
       ...p,
       category: p.category ?? "recommended",
       installmentPrice: p.installmentPrice ?? 0,
-      rentalPlans: Array.isArray(p.rentalPlans) ? p.rentalPlans : [],
+      rentalPlans: normalizeRentalPlans(p.rentalPlans),
     }));
   } catch {
     // ยังไม่มีไฟล์ข้อมูล (ร้านใหม่) — เริ่มจากรายการว่าง

@@ -6,7 +6,7 @@ import Gallery from "@/components/Gallery";
 import DetailActions from "@/components/DetailActions";
 import StatusBadge from "@/components/StatusBadge";
 import { readProducts } from "@/lib/store";
-import { formatInstallmentPrice, formatPrice, INSTALLMENT_LABEL, isForRent, RENTAL_LABEL } from "@/lib/types";
+import { formatInstallmentPrice, formatPrice, formatRentalDuration, INSTALLMENT_LABEL, isForRent, RENTAL_LABEL } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,7 @@ export default async function ProductDetailPage({ params }: PageProps<"/id/[ep]"
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {product.rentalPlans.map((plan, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-2.5 text-sm">
-                  <span className="whitespace-nowrap font-semibold">{plan.days} วัน</span>
+                  <span className="whitespace-nowrap font-semibold">{formatRentalDuration(plan)}</span>
                   <span className="whitespace-nowrap font-bold text-violet">{formatPrice(plan.price)}</span>
                 </li>
               ))}

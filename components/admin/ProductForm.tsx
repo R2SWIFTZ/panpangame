@@ -9,20 +9,24 @@ import {
   INSTALLMENT_LABEL,
   isForRent,
   RENTAL_LABEL,
+  RENTAL_UNIT_ORDER,
+  RENTAL_UNIT_SHORT,
   STATUS_LABEL,
   STATUS_ORDER,
   type Product,
   type ProductCategory,
   type ProductStatus,
   type RentalPlan,
+  type RentalUnit,
 } from "@/lib/types";
 
 const MAX_RENTAL_PLANS = 10;
 
 // Rental plan rows are edited as strings so a half-typed number never snaps.
-type PlanDraft = { days: string; price: string };
-const EMPTY_PLAN: PlanDraft = { days: "", price: "" };
-const toDrafts = (plans: RentalPlan[]): PlanDraft[] => plans.map((r) => ({ days: String(r.days), price: String(r.price) }));
+type PlanDraft = { amount: string; unit: RentalUnit; price: string };
+const EMPTY_PLAN: PlanDraft = { amount: "", unit: "day", price: "" };
+const toDrafts = (plans: RentalPlan[]): PlanDraft[] =>
+  plans.map((r) => ({ amount: String(r.amount), unit: r.unit, price: String(r.price) }));
 
 type Props = {
   product: Product | null; // null = สร้างใหม่
@@ -82,11 +86,11 @@ export default function ProductForm({ product, defaultCategory, defaultForRent, 
     // server can say exactly what is wrong with it.
     const rentalPlans = forRent
       ? plans
-          .filter((row) => row.days.trim() !== "" || row.price.trim() !== "")
-          .map((row) => ({ days: Number(row.days), price: Number(row.price) || 0 }))
+          .filter((row) => row.amount.trim() !== "" || row.price.trim() !== "")
+          .map((row) => ({ amount: Number(row.amount), unit: row.unit, price: Number(row.price) || 0 }))
       : [];
     if (forRent && rentalPlans.length === 0) {
-      setError(`ติ๊ก${RENTAL_LABEL}แล้ว ต้องใส่แบบเช่าอย่างน้อย 1 แบบ (จำนวนวันและราคา)`);
+      setError(`ติ๊ก${RENTAL_LABEL}แล้ว ต้องใส่แบบเช่าอย่างน้อย 1 แบบ (จำนวน หน่วย และราคา)`);
       return;
     }
     setSaving(true);
@@ -184,25 +188,37 @@ export default function ProductForm({ product, defaultCategory, defaultForRent, 
           </p>
           {forRent && (
             <div className="mt-3 space-y-2">
-              <div className="grid grid-cols-[1fr_1fr_2.75rem] gap-2 text-xs font-semibold text-muted">
-                <span>จำนวนวัน</span>
-                <span>ราคาเช่า (บาท) — 0 = สอบถามราคา</span>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)_2.5rem] gap-2 text-xs font-semibold text-muted">
+                <span>จำนวน</span>
+                <span>หน่วย</span>
+                <span className="whitespace-nowrap">ราคา (บาท) — 0 = สอบถาม</span>
                 <span aria-hidden />
               </div>
               {plans.map((row, i) => (
-                <div key={i} className="grid grid-cols-[1fr_1fr_2.75rem] gap-2">
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)_2.5rem] gap-2">
                   <input
                     type="number"
                     min={1}
-                    max={365}
                     step={1}
                     inputMode="numeric"
-                    value={row.days}
-                    onChange={(e) => updatePlan(i, { days: e.target.value })}
+                    value={row.amount}
+                    onChange={(e) => updatePlan(i, { amount: e.target.value })}
                     placeholder="เช่น 3"
-                    aria-label={`จำนวนวัน แบบเช่าที่ ${i + 1}`}
-                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 outline-none focus:border-pink"
+                    aria-label={`จำนวน แบบเช่าที่ ${i + 1}`}
+                    className="h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2.5 outline-none focus:border-pink"
                   />
+                  <select
+                    value={row.unit}
+                    onChange={(e) => updatePlan(i, { unit: e.target.value as RentalUnit })}
+                    aria-label={`หน่วย แบบเช่าที่ ${i + 1}`}
+                    className="h-11 rounded-xl border border-line bg-surface px-2 text-sm font-semibold outline-none focus:border-pink"
+                  >
+                    {RENTAL_UNIT_ORDER.map((u) => (
+                      <option key={u} value={u}>
+                        {RENTAL_UNIT_SHORT[u]}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="number"
                     min={0}
@@ -211,7 +227,7 @@ export default function ProductForm({ product, defaultCategory, defaultForRent, 
                     onChange={(e) => updatePlan(i, { price: e.target.value })}
                     placeholder="เช่น 150"
                     aria-label={`ราคาเช่า แบบเช่าที่ ${i + 1}`}
-                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 outline-none focus:border-pink"
+                    className="h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2.5 outline-none focus:border-pink"
                   />
                   <button
                     type="button"
@@ -229,7 +245,7 @@ export default function ProductForm({ product, defaultCategory, defaultForRent, 
                 disabled={plans.length >= MAX_RENTAL_PLANS}
                 className="w-full rounded-xl border border-dashed border-pink/40 py-2 text-sm font-semibold text-pink transition hover:bg-pink/10 disabled:opacity-40"
               >
-                ＋ เพิ่มแบบเช่า (เช่น 1 วัน / 3 วัน / 7 วัน)
+                ＋ เพิ่มแบบเช่า (เช่น 3 ชม. / 1 วัน / 7 วัน)
               </button>
             </div>
           )}

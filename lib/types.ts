@@ -2,11 +2,19 @@ export type ProductStatus = "available" | "reserved" | "installment" | "rented" 
 
 export type ProductCategory = "recommended" | "rare" | "budget" | "flag" | "thousand" | "girl" | "prime8";
 
-// One way to rent an ID: `days` days for `price` baht (0 = "สอบถามราคา").
+// One way to rent an ID: `amount` hours or days for `price` baht (0 = "สอบถามราคา").
+export type RentalUnit = "hour" | "day";
+
 export type RentalPlan = {
-  days: number;
+  amount: number;
+  unit: RentalUnit;
   price: number;
 };
+
+export const RENTAL_UNIT_LABEL: Record<RentalUnit, string> = { hour: "ชั่วโมง", day: "วัน" };
+// Compact form for the admin's unit <select>, where four controls share one row.
+export const RENTAL_UNIT_SHORT: Record<RentalUnit, string> = { hour: "ชม.", day: "วัน" };
+export const RENTAL_UNIT_ORDER: RentalUnit[] = ["hour", "day"];
 
 export type Product = {
   ep: string; // รหัสสินค้า เช่น "EP6431"
@@ -79,19 +87,28 @@ export function formatInstallmentPrice(price: number): string {
   return price.toLocaleString("th-TH") + " บาท";
 }
 
-// "3 วัน 150 บาท" / "3 วัน สอบถามราคา"
-export function formatRentalPlan(plan: RentalPlan): string {
-  return `${plan.days} วัน ${formatPrice(plan.price)}`;
+// "3 ชั่วโมง" — the duration half, for layouts that show the price separately.
+export function formatRentalDuration(plan: RentalPlan): string {
+  return `${plan.amount} ${RENTAL_UNIT_LABEL[plan.unit]}`;
 }
 
-// The plan a card leads with: the cheapest priced one (fewest days on a tie);
-// if every plan is "สอบถามราคา", the one with the fewest days.
+// "3 วัน 150 บาท" / "3 ชั่วโมง สอบถามราคา"
+export function formatRentalPlan(plan: RentalPlan): string {
+  return `${formatRentalDuration(plan)} ${formatPrice(plan.price)}`;
+}
+
+function rentalHours(plan: RentalPlan): number {
+  return plan.unit === "day" ? plan.amount * 24 : plan.amount;
+}
+
+// The plan a card leads with: the cheapest priced one (shortest on a tie);
+// if every plan is "สอบถามราคา", the shortest one.
 export function cheapestRentalPlan(plans: RentalPlan[]): RentalPlan | undefined {
   const priced = plans.filter((p) => p.price > 0);
   const pool = priced.length > 0 ? priced : plans;
   let best: RentalPlan | undefined;
   for (const p of pool) {
-    if (!best || p.price < best.price || (p.price === best.price && p.days < best.days)) best = p;
+    if (!best || p.price < best.price || (p.price === best.price && rentalHours(p) < rentalHours(best))) best = p;
   }
   return best;
 }

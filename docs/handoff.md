@@ -1,6 +1,6 @@
 # panpangame — project handoff
 
-Updated 2026-12-08. Written for the next Claude session (or a human) picking this
+Updated 2026-12-09. Written for the next Claude session (or a human) picking this
 project up cold. Read this top to bottom before touching code.
 
 ## What it is
@@ -117,20 +117,28 @@ offered → hidden everywhere; added 2026-10-13, `readProducts` defaults missing
 values to 0 so old rows never surface `undefined`), `details: string[]`,
 `images: string[]`, `status` (`available | reserved | installment | rented |
 sold` — `rented` "ติดเช่า" added 2026-12-08, violet badge), `category`,
-`rentalPlans: { days, price }[]` ("เช่ารหัส", added 2026-12-08 — see below),
+`rentalPlans: { amount, unit, price }[]` ("เช่ารหัส", added 2026-12-08, `unit`
+`"hour" | "day"` added 2026-12-09 — see below),
 `createdAt/updatedAt`. Validation limits: 30 details × 200 chars, 30 images,
 price and installmentPrice 0–10,000,000 (installmentPrice may be omitted → 0),
-≤ 10 rental plans, days integer 1–365, plan price 0–10,000,000 (0 =
-"สอบถามราคา"). The label lives once in `INSTALLMENT_LABEL` (`lib/types.ts`);
+≤ 10 rental plans, `amount` integer 1–720 for `hour` / 1–365 for `day`, plan
+price 0–10,000,000 (0 = "สอบถามราคา"). The label lives once in `INSTALLMENT_LABEL` (`lib/types.ts`);
 customer-side it shows under the main price on the grid card, the detail page,
 and in the copied LINE summary — only when > 0.
 
 **เช่ารหัส (rental).** A product is "for rent" iff `rentalPlans` is non-empty
 (`isForRent`); there is no separate boolean, so the data can never say "for
 rent" without a plan. `readProducts` defaults a missing `rentalPlans` to `[]`.
-Each plan is "N days for P baht" and the operator can list several (1 / 3 / 7
-days…). Customer-side: the grid card shows the cheapest priced plan
-(`cheapestRentalPlan`, fewest days on a tie, "+N แบบ" when there are more), the
+Each plan is "N hours/days for P baht" and the operator can list several (3 ชม.
+/ 1 วัน / 7 วัน…). Labels: `RENTAL_UNIT_LABEL` ("ชั่วโมง"/"วัน") everywhere a
+customer reads it, `RENTAL_UNIT_SHORT` ("ชม."/"วัน") only in the admin row's
+unit `<select>` (four controls share one row at 390 px). **Legacy shape:** the
+first rental release (2026-12-08, one day) saved `{ days, price }`; `readProducts`
+(`normalizeRentalPlans`) reads it as `unit: "day"` and the validator still accepts
+it, so an admin tab left open across the deploy cannot error — a product is
+rewritten in the new shape the next time it is saved. Customer-side: the grid
+card shows the cheapest priced plan (`cheapestRentalPlan`, shortest duration on
+a tie, hours and days compared in hours, "+N แบบ" when there are more), the
 detail page lists every plan in the admin's order in a violet "🔑 เช่ารหัส"
 box above the details, and the copied LINE summary gets one `เช่ารหัส: 3 วัน
 150 บาท` line per plan. A for-rent product keeps its own category AND appears
@@ -177,7 +185,7 @@ saved order like any new id — the operator drags it where they want it.
   category filter).
 - Dashboard: add/edit/delete products (modal form with client-side image upload
   straight to Blob, incl. the "ราคาเปิดผ่อนเล่น" field and the **"🔑 เช่ารหัส"
-  checkbox** — ticking it reveals rows of จำนวนวัน / ราคาเช่า, "＋ เพิ่มแบบเช่า"
+  checkbox** — ticking it reveals rows of จำนวน / หน่วย (ชม. | วัน) / ราคาเช่า, "＋ เพิ่มแบบเช่า"
   adds a row (max 10), ✕ removes one (the last row clears instead); blank rows
   are dropped on save, ticked with no usable row is a client-side error,
   unticked saves `rentalPlans: []`), inline status select, **drag-to-reorder products** from the
@@ -305,7 +313,8 @@ Blob reads still work with the real token, so the dashboard shows real products.
 | 09-18 | `dbf5a27` | link-preview image + favicon/icon/apple-icon → Panda Zone artwork |
 | 10-13 | `97aabe9` | admin EP search; "ราคาเปิดผ่อนเล่น" second price (admin form/row, storefront card, detail page, LINE summary) |
 | 10-15 | `93ab459` | home grid two cards per row on phones; card footer stacks on small screens |
-| 12-08 | — | "เช่ารหัส": rental plans (days × price, several per ID) + checkbox in the admin form, virtual "เช่ารหัส" chip on both chip rows, "ติดเช่า" status, rental shown on card / detail page / LINE summary |
+| 12-08 | `6085571` | "เช่ารหัส": rental plans (days × price, several per ID) + checkbox in the admin form, virtual "เช่ารหัส" chip on both chip rows, "ติดเช่า" status, rental shown on card / detail page / LINE summary |
+| 12-09 | — | rental plans get a unit: ชั่วโมง or วัน (`{ amount, unit, price }`, legacy `{ days }` still read) |
 
 ## Open / ideas not started
 

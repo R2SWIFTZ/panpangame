@@ -8,6 +8,7 @@ import {
   cheapestRentalPlan,
   formatInstallmentPrice,
   formatPrice,
+  formatRentalDuration,
   INSTALLMENT_LABEL,
   matchesChip,
   type ChipId,
@@ -95,7 +96,7 @@ export default function ProductGridHome({
                         )}
                         {rental && (
                           <p className="text-xs font-semibold text-violet">
-                            <span className="whitespace-nowrap">🔑 เช่า {rental.days} วัน</span>{" "}
+                            <span className="whitespace-nowrap">🔑 เช่า {formatRentalDuration(rental)}</span>{" "}
                             <span className="whitespace-nowrap">{formatPrice(rental.price)}</span>
                             {p.rentalPlans.length > 1 && (
                               <span className="whitespace-nowrap text-muted"> · +{p.rentalPlans.length - 1} แบบ</span>

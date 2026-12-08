@@ -1,10 +1,20 @@
-import { CATEGORY_ORDER, STATUS_ORDER, type Product, type ProductCategory, type ProductStatus, type RentalPlan } from "./types";
+import {
+  CATEGORY_ORDER,
+  RENTAL_UNIT_ORDER,
+  STATUS_ORDER,
+  type Product,
+  type ProductCategory,
+  type ProductStatus,
+  type RentalPlan,
+  type RentalUnit,
+} from "./types";
 
 const MAX_DETAILS = 30;
 const MAX_IMAGES = 30;
 const MAX_TEXT_LEN = 200;
 const MAX_RENTAL_PLANS = 10;
-const MAX_RENTAL_DAYS = 365;
+// Longest rental per unit: 30 days in hours, a year in days.
+const MAX_RENTAL_AMOUNT: Record<RentalUnit, number> = { hour: 720, day: 365 };
 const MAX_PRICE = 10_000_000;
 
 export type ProductInput = {
@@ -18,8 +28,10 @@ export type ProductInput = {
   category: ProductCategory;
 };
 
-// Rental plans: optional list of { days, price }. Missing or empty = not for
-// rent. Each plan needs a whole number of days; price 0 = "สอบถามราคา".
+// Rental plans: optional list of { amount, unit, price }. Missing or empty =
+// not for rent. Each plan needs a whole number of hours/days; price 0 =
+// "สอบถามราคา". The first rental release saved { days, price } — still accepted
+// (an admin tab left open across the deploy sends it) and read as unit "day".
 function parseRentalPlans(raw: unknown): RentalPlan[] | string {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw)) return "แบบเช่าไม่ถูกต้อง";
@@ -27,13 +39,21 @@ function parseRentalPlans(raw: unknown): RentalPlan[] | string {
   for (const item of raw.slice(0, MAX_RENTAL_PLANS)) {
     if (typeof item !== "object" || item === null) return "แบบเช่าไม่ถูกต้อง";
     const r = item as Record<string, unknown>;
-    const days = Number(r.days);
-    if (!Number.isInteger(days) || days < 1 || days > MAX_RENTAL_DAYS) {
-      return `จำนวนวันเช่าต้องเป็นเลขจำนวนเต็ม 1–${MAX_RENTAL_DAYS} วัน`;
+    const legacyDays = r.unit === undefined && r.amount === undefined && r.days !== undefined;
+    const unit: RentalUnit | undefined = legacyDays
+      ? "day"
+      : RENTAL_UNIT_ORDER.includes(r.unit as RentalUnit)
+        ? (r.unit as RentalUnit)
+        : undefined;
+    if (!unit) return "หน่วยเช่าต้องเป็น ชั่วโมง หรือ วัน";
+    const amount = Number(legacyDays ? r.days : r.amount);
+    const max = MAX_RENTAL_AMOUNT[unit];
+    if (!Number.isInteger(amount) || amount < 1 || amount > max) {
+      return `จำนวน${unit === "hour" ? "ชั่วโมง" : "วัน"}เช่าต้องเป็นเลขจำนวนเต็ม 1–${max}`;
     }
     const price = Number(r.price);
     if (!Number.isFinite(price) || price < 0 || price > MAX_PRICE) return "ราคาเช่าไม่ถูกต้อง";
-    out.push({ days, price: Math.round(price) });
+    out.push({ amount, unit, price: Math.round(price) });
   }
   return out;
 }
